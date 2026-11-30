@@ -12,5 +12,7 @@
 .sl-got .sl-name { text-decoration: line-through; color: var(--text-faint); }
 .sl-count { color: var(--text-muted); cursor: pointer; min-width: 3em; text-align: right; }
 .sl-count-input { width: 4.5em; }
+.sl-editable { cursor: text; }
+.sl-name-input { flex: 1; min-width: 0; }
 .sl-added { color: var(--text-accent); font-size: var(--font-ui-smaller); min-width: 4.5em; text-align: center; }
 .sl-icon { color: var(--text-muted); }

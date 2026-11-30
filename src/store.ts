@@ -75,6 +75,17 @@ export class Store {
     this.changed();
   }
 
+  /** Renames an item. Returns false if the name is empty or taken by another item. */
+  rename(item: Item, name: string): boolean {
+    name = name.trim();
+    if (!name) return false;
+    const other = this.find(name);
+    if (other && other !== item) return false;
+    item.name = name;
+    this.changed();
+    return true;
+  }
+
   setCount(item: Item, count: number): void {
     item.count = Math.max(0, Math.floor(count));
     this.changed();

@@ -98,7 +98,9 @@ export class ShoppingView extends ItemView {
     }
     for (const item of items) {
       const row = el.createDiv({ cls: "sl-row" });
-      row.createSpan({ cls: "sl-name", text: item.name });
+      const name = row.createSpan({ cls: "sl-name sl-editable", text: item.name });
+      name.title = "Click to rename";
+      name.onclick = () => this.editName(name, item);
 
       const count = row.createSpan({ cls: "sl-count", text: `×${item.count}` });
       count.title = "Times bought (click to edit)";
@@ -112,6 +114,30 @@ export class ShoppingView extends ItemView {
       }
       this.iconButton(row, "trash", "Delete item", () => this.store.remove(item));
     }
+  }
+
+  private editName(el: HTMLElement, item: Item) {
+    const input = createEl("input", { type: "text", cls: "sl-name-input" });
+    input.value = item.name;
+    el.replaceWith(input);
+    input.focus();
+    input.select();
+    let done = false;
+    const commit = (save: boolean) => {
+      if (done) return;
+      done = true;
+      if (save && input.value.trim() !== item.name) {
+        if (!this.store.rename(item, input.value)) {
+          new Notice("Name is empty or already used by another item.");
+          this.renderAll();
+        }
+      } else this.renderAll();
+    };
+    input.onblur = () => commit(true);
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") commit(true);
+      if (e.key === "Escape") commit(false);
+    };
   }
 
   private editCount(el: HTMLElement, item: Item) {

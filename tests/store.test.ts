@@ -179,3 +179,46 @@ describe("persistence and subscriptions", () => {
     expect(fn).not.toHaveBeenCalled();
   });
 });
+
+describe("rename", () => {
+  it("renames, trims, persists and notifies", () => {
+    const { store, persist } = make([{ name: "Milk" }]);
+    const listener = vi.fn();
+    store.subscribe(listener);
+    const item = store.data.items[0];
+
+    expect(store.rename(item, "  Oat milk  ")).toBe(true);
+    expect(item.name).toBe("Oat milk");
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects empty names without saving", () => {
+    const { store, persist } = make([{ name: "Milk" }]);
+    expect(store.rename(store.data.items[0], "   ")).toBe(false);
+    expect(store.data.items[0].name).toBe("Milk");
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  it("rejects a name used by another item, case-insensitively", () => {
+    const { store, persist } = make([{ name: "Milk" }, { name: "Eggs" }]);
+    const eggs = store.data.items[1];
+    expect(store.rename(eggs, "milk")).toBe(false);
+    expect(eggs.name).toBe("Eggs");
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  it("allows changing only the case of its own name", () => {
+    const { store } = make([{ name: "milk" }]);
+    expect(store.rename(store.data.items[0], "Milk")).toBe(true);
+    expect(store.data.items[0].name).toBe("Milk");
+  });
+
+  it("keeps id, count and toBuy, and affects sort order", () => {
+    const { store } = make([{ name: "Apples", count: 2, toBuy: true }, { name: "Bread", count: 2 }]);
+    const apples = store.data.items[0];
+    store.rename(apples, "Zucchini");
+    expect(apples).toMatchObject({ id: "0", count: 2, toBuy: true });
+    expect(store.sorted().map((i) => i.name)).toEqual(["Bread", "Zucchini"]);
+  });
+});
