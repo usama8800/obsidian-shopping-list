@@ -1,0 +1,181 @@
+import { describe, it, expect, vi } from "vitest";
+import { Store } from "../src/store";
+
+function make(items: { name: string; count?: number; toBuy?: boolean; got?: boolean }[] = []) {
+  const persist = vi.fn();
+  const store = new Store(
+    {
+      items: items.map((i, n) => ({
+        id: String(n),
+        name: i.name,
+        count: i.count ?? 0,
+        toBuy: i.toBuy ?? false,
+        got: i.got ?? false,
+      })),
+    },
+    persist,
+  );
+  return { store, persist };
+}
+
+describe("constructor", () => {
+  it("handles null / empty saved data", () => {
+    expect(new Store(null, () => {}).data.items).toEqual([]);
+    expect(new Store({}, () => {}).data.items).toEqual([]);
+  });
+});
+
+describe("add", () => {
+  it("adds a trimmed new item with defaults", () => {
+    const { store } = make();
+    store.add("  Milk ", true);
+    expect(store.data.items).toHaveLength(1);
+    expect(store.data.items[0]).toMatchObject({ name: "Milk", count: 0, toBuy: true, got: false });
+    expect(store.data.items[0].id).toBeTruthy();
+  });
+
+  it("ignores blank names without persisting", () => {
+    const { store, persist } = make();
+    store.add("   ", true);
+    expect(store.data.items).toHaveLength(0);
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  it("matches existing names case-insensitively and puts them on the list", () => {
+    const { store } = make([{ name: "Milk" }]);
+    store.add("  milk", true);
+    expect(store.data.items).toHaveLength(1);
+    expect(store.data.items[0].toBuy).toBe(true);
+  });
+
+  it("adding an existing item with toBuy=false does not remove it from list", () => {
+    const { store } = make([{ name: "Milk", toBuy: true }]);
+    store.add("Milk", false);
+    expect(store.data.items[0].toBuy).toBe(true);
+  });
+
+  it("generates unique ids", () => {
+    const { store } = make();
+    store.add("a", false);
+    store.add("b", false);
+    expect(store.data.items[0].id).not.toBe(store.data.items[1].id);
+  });
+});
+
+describe("sorted", () => {
+  it("orders by count desc then name asc", () => {
+    const { store } = make([
+      { name: "Bread", count: 1 },
+      { name: "Apples", count: 1 },
+      { name: "Milk", count: 5 },
+      { name: "Eggs", count: 0 },
+    ]);
+    expect(store.sorted().map((i) => i.name)).toEqual(["Milk", "Apples", "Bread", "Eggs"]);
+  });
+
+  it("applies the filter", () => {
+    const { store } = make([{ name: "A", toBuy: true }, { name: "B" }]);
+    expect(store.sorted((i) => i.toBuy).map((i) => i.name)).toEqual(["A"]);
+  });
+
+  it("does not reorder the underlying data", () => {
+    const { store } = make([{ name: "B" }, { name: "A", count: 3 }]);
+    store.sorted();
+    expect(store.data.items.map((i) => i.name)).toEqual(["B", "A"]);
+  });
+});
+
+describe("setters", () => {
+  it("setToBuy resets got", () => {
+    const { store } = make([{ name: "A", toBuy: true, got: true }]);
+    store.setToBuy(store.data.items[0], false);
+    expect(store.data.items[0]).toMatchObject({ toBuy: false, got: false });
+  });
+
+  it("setGot toggles got", () => {
+    const { store } = make([{ name: "A", toBuy: true }]);
+    store.setGot(store.data.items[0], true);
+    expect(store.data.items[0].got).toBe(true);
+  });
+
+  it("setCount floors and clamps at zero", () => {
+    const { store } = make([{ name: "A", count: 2 }]);
+    store.setCount(store.data.items[0], 4.9);
+    expect(store.data.items[0].count).toBe(4);
+    store.setCount(store.data.items[0], -3);
+    expect(store.data.items[0].count).toBe(0);
+  });
+
+  it("remove deletes only that item", () => {
+    const { store } = make([{ name: "A" }, { name: "B" }]);
+    store.remove(store.data.items[0]);
+    expect(store.data.items.map((i) => i.name)).toEqual(["B"]);
+  });
+});
+
+describe("finishRun", () => {
+  it("counts picked-up items and leaves the rest on the list", () => {
+    const { store } = make([
+      { name: "Got", toBuy: true, got: true, count: 2 },
+      { name: "Missed", toBuy: true, got: false, count: 1 },
+      { name: "NotOnList", toBuy: false, got: false, count: 7 },
+    ]);
+    const n = store.finishRun();
+    const by = Object.fromEntries(store.data.items.map((i) => [i.name, i]));
+    expect(n).toBe(1);
+    expect(by.Got).toMatchObject({ count: 3, toBuy: false, got: false });
+    expect(by.Missed).toMatchObject({ count: 1, toBuy: true, got: false });
+    expect(by.NotOnList.count).toBe(7);
+  });
+
+  it("returns 0 when nothing was picked up", () => {
+    const { store } = make([{ name: "A", toBuy: true }]);
+    expect(store.finishRun()).toBe(0);
+  });
+});
+
+describe("importItems", () => {
+  it("adds new items, skipping blanks and existing names (case-insensitive)", () => {
+    const { store } = make([{ name: "Milk" }]);
+    const n = store.importItems([
+      { name: "milk", count: 9, toBuy: true },
+      { name: " ", count: 1, toBuy: false },
+      { name: " Eggs ", count: 3, toBuy: true },
+    ]);
+    expect(n).toBe(1);
+    expect(store.data.items).toHaveLength(2);
+    expect(store.data.items[0].count).toBe(0);
+    expect(store.data.items[1]).toMatchObject({ name: "Eggs", count: 3, toBuy: true, got: false });
+  });
+
+  it("skips duplicates within the same import", () => {
+    const { store } = make();
+    expect(
+      store.importItems([
+        { name: "A", count: 1, toBuy: false },
+        { name: "a", count: 2, toBuy: false },
+      ]),
+    ).toBe(1);
+  });
+});
+
+describe("persistence and subscriptions", () => {
+  it("persists and notifies on each mutation", () => {
+    const { store, persist } = make([{ name: "A" }]);
+    const fn = vi.fn();
+    store.subscribe(fn);
+    store.setGot(store.data.items[0], true);
+    store.add("B", false);
+    expect(persist).toHaveBeenCalledTimes(2);
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it("unsubscribe stops notifications", () => {
+    const { store } = make([{ name: "A" }]);
+    const fn = vi.fn();
+    const off = store.subscribe(fn);
+    off();
+    store.setGot(store.data.items[0], true);
+    expect(fn).not.toHaveBeenCalled();
+  });
+});
