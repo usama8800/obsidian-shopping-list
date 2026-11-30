@@ -5,6 +5,7 @@ export const VIEW_TYPE = "shopping-list-view";
 
 export class ShoppingView extends ItemView {
   private toBuyEl!: HTMLElement;
+  private finishBtn!: HTMLButtonElement;
   private allEl!: HTMLElement;
   private filter = "";
 
@@ -30,7 +31,7 @@ export class ShoppingView extends ItemView {
     // ---- To Buy ----
     const buyHeader = root.createDiv({ cls: "sl-header" });
     buyHeader.createEl("h3", { text: "To Buy" });
-    const finish = buyHeader.createEl("button", { text: "Finish run", cls: "mod-cta" });
+    const finish = this.finishBtn = buyHeader.createEl("button", { text: "Finish run", cls: "mod-cta" });
     finish.title = "Count ticked items as bought and remove them from the list";
     finish.onclick = () => {
       const n = this.store.finishRun();
@@ -72,6 +73,7 @@ export class ShoppingView extends ItemView {
     const el = this.toBuyEl;
     el.empty();
     const items = this.store.sorted((i) => i.toBuy);
+    this.finishBtn.toggle(items.length > 0);
     if (!items.length) {
       el.createDiv({ cls: "sl-empty", text: "Nothing to buy. Add something from All Items below." });
       return;
