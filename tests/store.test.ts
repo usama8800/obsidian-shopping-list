@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { Store } from "../src/store";
+import { Store, matchesQuery } from "../src/store";
 
 function make(items: { name: string; count?: number; toBuy?: boolean; got?: boolean }[] = []) {
   const persist = vi.fn();
@@ -220,5 +220,57 @@ describe("rename", () => {
     store.rename(apples, "Zucchini");
     expect(apples).toMatchObject({ id: "0", count: 2, toBuy: true });
     expect(store.sorted().map((i) => i.name)).toEqual(["Bread", "Zucchini"]);
+  });
+});
+
+describe("matchesQuery", () => {
+  it("matches regardless of word order, case and punctuation", () => {
+    expect(matchesQuery("Pen - Black", "black pen")).toBe(true);
+    expect(matchesQuery("Pen - Black", "PEN,black")).toBe(true);
+  });
+  it("matches partial words while typing", () => {
+    expect(matchesQuery("Pen - Black", "bla")).toBe(true);
+    expect(matchesQuery("Pen - Black", "bla pe")).toBe(true);
+  });
+  it("rejects when any typed word is missing", () => {
+    expect(matchesQuery("Pen - Black", "blue pen")).toBe(false);
+    expect(matchesQuery("Pen - Black", "black pencil")).toBe(false);
+  });
+  it("matches everything for an empty query", () => {
+    expect(matchesQuery("Milk", "")).toBe(true);
+    expect(matchesQuery("Milk", "  - ")).toBe(true);
+  });
+});
+
+describe("filtering the all-items list while typing a new item", () => {
+  const { store } = make([
+    { name: "Pen - Black", count: 3 },
+    { name: "Black Beans", count: 1 },
+    { name: "Milk", count: 9 },
+  ]);
+  const filtered = (q: string) => store.sorted((i) => matchesQuery(i.name, q)).map((i) => i.name);
+
+  it("shows the similar item when typed in a different order", () => {
+    expect(filtered("Black Pen")).toEqual(["Pen - Black"]);
+  });
+  it("shows all items matching a shared word, most-bought first", () => {
+    expect(filtered("black")).toEqual(["Pen - Black", "Black Beans"]);
+  });
+  it("shows nothing for an unrelated item and everything when cleared", () => {
+    expect(filtered("Bread")).toEqual([]);
+    expect(filtered("")).toHaveLength(3);
+  });
+});
+
+describe("duplicate detection", () => {
+  it("add() reuses an item whose words match in a different order", () => {
+    const { store } = make([{ name: "Pen - Black" }]);
+    store.add("Black Pen", true);
+    expect(store.data.items).toHaveLength(1);
+    expect(store.data.items[0].toBuy).toBe(true);
+  });
+  it("rename() refuses a name equivalent to another item", () => {
+    const { store } = make([{ name: "Pen - Black" }, { name: "Milk" }]);
+    expect(store.rename(store.data.items[1], "black pen")).toBe(false);
   });
 });

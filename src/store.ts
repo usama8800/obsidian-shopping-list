@@ -9,6 +9,18 @@ export interface Item {
   got: boolean;
 }
 
+/** Lowercased words of a name, ignoring punctuation and order ("Pen - Black" ~ "black pen"). */
+export function tokens(name: string): string[] {
+  return name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
+/** True if every word typed in `query` appears (as a prefix/substring) in some word of `name`. */
+export function matchesQuery(name: string, query: string): boolean {
+  const q = tokens(query);
+  const words = tokens(name);
+  return q.every((t) => words.some((w) => w.includes(t)));
+}
+
 export interface StoreData {
   items: Item[];
 }
@@ -34,8 +46,9 @@ export class Store {
   }
 
   private find(name: string): Item | undefined {
-    const key = name.trim().toLowerCase();
-    return this.data.items.find((i) => i.name.toLowerCase() === key);
+    const key = tokens(name).sort().join(" ");
+    if (!key) return undefined;
+    return this.data.items.find((i) => tokens(i.name).sort().join(" ") === key);
   }
 
   /** Items sorted most-bought first, then alphabetically. */

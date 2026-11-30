@@ -1,5 +1,5 @@
 import { ItemView, Notice, WorkspaceLeaf, setIcon } from "obsidian";
-import { Item, Store } from "./store";
+import { Item, Store, matchesQuery } from "./store";
 
 export const VIEW_TYPE = "shopping-list-view";
 
@@ -8,6 +8,7 @@ export class ShoppingView extends ItemView {
   private finishBtn!: HTMLButtonElement;
   private allEl!: HTMLElement;
   private filter = "";
+  private addText = "";
 
   constructor(leaf: WorkspaceLeaf, private store: Store) {
     super(leaf);
@@ -44,16 +45,23 @@ export class ShoppingView extends ItemView {
     const controls = root.createDiv({ cls: "sl-controls" });
 
     const add = controls.createEl("input", { type: "text", placeholder: "Add new item…" });
+    // Typing a new item filters All Items so near-duplicates ("Black Pen" vs "Pen - Black") are visible.
+    add.oninput = () => {
+      this.addText = add.value;
+      this.renderAll();
+    };
     add.onkeydown = (e) => {
       if (e.key === "Enter" && add.value.trim()) {
         this.store.add(add.value, true);
         add.value = "";
+        this.addText = "";
+        this.renderAll();
       }
     };
 
     const search = controls.createEl("input", { type: "search", placeholder: "Filter…" });
     search.oninput = () => {
-      this.filter = search.value.trim().toLowerCase();
+      this.filter = search.value;
       this.renderAll();
     };
 
@@ -91,9 +99,9 @@ export class ShoppingView extends ItemView {
   private renderAll() {
     const el = this.allEl;
     el.empty();
-    const items = this.store.sorted((i) => !this.filter || i.name.toLowerCase().includes(this.filter));
+    const items = this.store.sorted((i) => matchesQuery(i.name, this.filter) && matchesQuery(i.name, this.addText));
     if (!items.length) {
-      el.createDiv({ cls: "sl-empty", text: this.filter ? "No matches." : "No items yet." });
+      el.createDiv({ cls: "sl-empty", text: this.filter.trim() || this.addText.trim() ? "No matches." : "No items yet." });
       return;
     }
     for (const item of items) {
