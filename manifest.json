@@ -1,0 +1,9 @@
+{
+  "id": "shopping-list-frequency",
+  "name": "Shopping List Frequency",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Track how often you buy items. Start a new grocery run to untick everything and sort the list by purchase frequency.",
+  "author": "usama8800",
+  "isDesktopOnly": false
+}

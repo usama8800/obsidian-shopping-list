@@ -1,0 +1,141 @@
+import { ItemView, Notice, WorkspaceLeaf, setIcon } from "obsidian";
+import { Item, Store } from "./store";
+
+export const VIEW_TYPE = "shopping-list-view";
+
+export class ShoppingView extends ItemView {
+  private toBuyEl!: HTMLElement;
+  private allEl!: HTMLElement;
+  private filter = "";
+
+  constructor(leaf: WorkspaceLeaf, private store: Store) {
+    super(leaf);
+  }
+
+  getViewType() {
+    return VIEW_TYPE;
+  }
+  getDisplayText() {
+    return "Shopping list";
+  }
+  getIcon() {
+    return "shopping-cart";
+  }
+
+  async onOpen() {
+    const root = this.contentEl;
+    root.empty();
+    root.addClass("shopping-list-view");
+
+    // ---- To Buy ----
+    const buyHeader = root.createDiv({ cls: "sl-header" });
+    buyHeader.createEl("h3", { text: "To Buy" });
+    const finish = buyHeader.createEl("button", { text: "Finish run", cls: "mod-cta" });
+    finish.title = "Count ticked items as bought and remove them from the list";
+    finish.onclick = () => {
+      const n = this.store.finishRun();
+      new Notice(n ? `Recorded ${n} item${n === 1 ? "" : "s"}.` : "Tick the items you picked up first.");
+    };
+    this.toBuyEl = root.createDiv({ cls: "sl-list" });
+
+    // ---- All Items ----
+    root.createEl("h3", { text: "All Items" });
+    const controls = root.createDiv({ cls: "sl-controls" });
+
+    const add = controls.createEl("input", { type: "text", placeholder: "Add new item…" });
+    add.onkeydown = (e) => {
+      if (e.key === "Enter" && add.value.trim()) {
+        this.store.add(add.value, true);
+        add.value = "";
+      }
+    };
+
+    const search = controls.createEl("input", { type: "search", placeholder: "Filter…" });
+    search.oninput = () => {
+      this.filter = search.value.trim().toLowerCase();
+      this.renderAll();
+    };
+
+    root.createDiv({ cls: "sl-hint", text: "New items are added to To Buy. Items are sorted by how often you buy them." });
+    this.allEl = root.createDiv({ cls: "sl-list" });
+
+    this.register(this.store.subscribe(() => this.refresh()));
+    this.refresh();
+  }
+
+  private refresh() {
+    this.renderToBuy();
+    this.renderAll();
+  }
+
+  private renderToBuy() {
+    const el = this.toBuyEl;
+    el.empty();
+    const items = this.store.sorted((i) => i.toBuy);
+    if (!items.length) {
+      el.createDiv({ cls: "sl-empty", text: "Nothing to buy. Add something from All Items below." });
+      return;
+    }
+    for (const item of items) {
+      const row = el.createDiv({ cls: "sl-row" + (item.got ? " sl-got" : "") });
+      const cb = row.createEl("input", { type: "checkbox" });
+      cb.checked = item.got;
+      cb.onchange = () => this.store.setGot(item, cb.checked);
+      row.createSpan({ cls: "sl-name", text: item.name });
+      this.iconButton(row, "x", "Remove from To Buy", () => this.store.setToBuy(item, false));
+    }
+  }
+
+  private renderAll() {
+    const el = this.allEl;
+    el.empty();
+    const items = this.store.sorted((i) => !this.filter || i.name.toLowerCase().includes(this.filter));
+    if (!items.length) {
+      el.createDiv({ cls: "sl-empty", text: this.filter ? "No matches." : "No items yet." });
+      return;
+    }
+    for (const item of items) {
+      const row = el.createDiv({ cls: "sl-row" });
+      row.createSpan({ cls: "sl-name", text: item.name });
+
+      const count = row.createSpan({ cls: "sl-count", text: `×${item.count}` });
+      count.title = "Times bought (click to edit)";
+      count.onclick = () => this.editCount(count, item);
+
+      if (item.toBuy) {
+        row.createSpan({ cls: "sl-added", text: "To buy" });
+      } else {
+        const btn = row.createEl("button", { text: "+ To Buy" });
+        btn.onclick = () => this.store.setToBuy(item, true);
+      }
+      this.iconButton(row, "trash", "Delete item", () => this.store.remove(item));
+    }
+  }
+
+  private editCount(el: HTMLElement, item: Item) {
+    const input = createEl("input", { type: "number", cls: "sl-count-input" });
+    input.value = String(item.count);
+    el.replaceWith(input);
+    input.focus();
+    input.select();
+    let done = false;
+    const commit = (save: boolean) => {
+      if (done) return;
+      done = true;
+      const n = parseInt(input.value, 10);
+      if (save && !isNaN(n)) this.store.setCount(item, n);
+      else this.renderAll();
+    };
+    input.onblur = () => commit(true);
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") commit(true);
+      if (e.key === "Escape") commit(false);
+    };
+  }
+
+  private iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => void) {
+    const b = parent.createEl("button", { cls: "clickable-icon sl-icon", attr: { "aria-label": label } });
+    setIcon(b, icon);
+    b.onclick = onClick;
+  }
+}

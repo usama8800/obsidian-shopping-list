@@ -1,0 +1,120 @@
+export interface Item {
+  id: string;
+  name: string;
+  /** How many grocery runs this item has been bought in. */
+  count: number;
+  /** On today's shopping list. */
+  toBuy: boolean;
+  /** Picked up (ticked off) during the current run. */
+  got: boolean;
+}
+
+export interface StoreData {
+  items: Item[];
+}
+
+type Listener = () => void;
+
+export class Store {
+  data: StoreData;
+  private listeners = new Set<Listener>();
+
+  constructor(saved: Partial<StoreData> | null, private persist: () => void) {
+    this.data = { items: saved?.items ?? [] };
+  }
+
+  subscribe(fn: Listener): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private changed() {
+    this.persist();
+    this.listeners.forEach((fn) => fn());
+  }
+
+  private find(name: string): Item | undefined {
+    const key = name.trim().toLowerCase();
+    return this.data.items.find((i) => i.name.toLowerCase() === key);
+  }
+
+  /** Items sorted most-bought first, then alphabetically. */
+  sorted(filter?: (i: Item) => boolean): Item[] {
+    return this.data.items
+      .filter(filter ?? (() => true))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }
+
+  /** Adds an item (or puts an existing one on the To Buy list). */
+  add(name: string, toBuy: boolean): void {
+    name = name.trim();
+    if (!name) return;
+    const existing = this.find(name);
+    if (existing) {
+      if (toBuy) existing.toBuy = true;
+    } else {
+      this.data.items.push({
+        id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+        name,
+        count: 0,
+        toBuy,
+        got: false,
+      });
+    }
+    this.changed();
+  }
+
+  setToBuy(item: Item, toBuy: boolean): void {
+    item.toBuy = toBuy;
+    item.got = false;
+    this.changed();
+  }
+
+  setGot(item: Item, got: boolean): void {
+    item.got = got;
+    this.changed();
+  }
+
+  setCount(item: Item, count: number): void {
+    item.count = Math.max(0, Math.floor(count));
+    this.changed();
+  }
+
+  remove(item: Item): void {
+    this.data.items = this.data.items.filter((i) => i !== item);
+    this.changed();
+  }
+
+  /** Items picked up count as bought; anything not picked up stays on the list. */
+  finishRun(): number {
+    let n = 0;
+    for (const item of this.data.items) {
+      if (item.toBuy && item.got) {
+        item.count += 1;
+        item.toBuy = false;
+        item.got = false;
+        n++;
+      }
+    }
+    this.changed();
+    return n;
+  }
+
+  /** Imports items, skipping names that already exist. Returns how many were added. */
+  importItems(items: { name: string; count: number; toBuy: boolean }[]): number {
+    let n = 0;
+    for (const { name, count, toBuy } of items) {
+      if (!name.trim() || this.find(name)) continue;
+      this.data.items.push({
+        id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+        name: name.trim(),
+        count,
+        toBuy,
+        got: false,
+      });
+      n++;
+    }
+    this.changed();
+    return n;
+  }
+}
