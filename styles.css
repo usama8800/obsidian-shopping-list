@@ -15,6 +15,8 @@
 .sl-editable { cursor: text; }
 .sl-name-input { flex: 1; min-width: 0; }
 .sl-added { color: var(--text-accent); font-size: var(--font-ui-smaller); min-width: 4.5em; text-align: center; }
+.sl-once { color: var(--text-accent); font-size: var(--font-ui-smaller); cursor: pointer; }
+.sl-once-toggle { display: flex; align-items: center; gap: 4px; font-size: var(--font-ui-smaller); white-space: nowrap; }
 .sl-icon { color: var(--text-muted); }
 .sl-note { color: var(--text-muted); font-size: var(--font-ui-smaller); cursor: text; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-note-empty { color: var(--text-faint); opacity: 0.6; }

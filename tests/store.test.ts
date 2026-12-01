@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { Store, matchesQuery } from "../src/store";
 
-function make(items: { name: string; count?: number; toBuy?: boolean; got?: boolean }[] = []) {
+function make(items: { name: string; count?: number; toBuy?: boolean; got?: boolean; once?: boolean }[] = []) {
   const persist = vi.fn();
   const store = new Store(
     {
@@ -11,6 +11,7 @@ function make(items: { name: string; count?: number; toBuy?: boolean; got?: bool
         count: i.count ?? 0,
         toBuy: i.toBuy ?? false,
         got: i.got ?? false,
+        ...(i.once ? { once: true } : {}),
       })),
     },
     persist,
@@ -297,5 +298,35 @@ describe("notes", () => {
     store.setNote(milk, "x");
     store.setNote(milk, "  ");
     expect(milk.note).toBeUndefined();
+  });
+});
+
+describe("single-time items", () => {
+  it("add with once sets the flag; default does not", () => {
+    const { store } = make();
+    store.add("Mixing bowl", true, true);
+    store.add("Milk", true);
+    expect(store.data.items[0].once).toBe(true);
+    expect(store.data.items[1].once).toBeUndefined();
+  });
+
+  it("finishRun deletes bought once-items, keeps unticked ones and regular items", () => {
+    const { store } = make([
+      { name: "Bowl", toBuy: true, got: true, once: true },
+      { name: "Spoon", toBuy: true, got: false, once: true },
+      { name: "Milk", toBuy: true, got: true },
+    ]);
+    expect(store.finishRun()).toBe(2);
+    expect(store.data.items.map((i) => i.name)).toEqual(["Spoon", "Milk"]);
+    expect(store.data.items[1].count).toBe(1);
+  });
+
+  it("setOnce toggles and persists", () => {
+    const { store, persist } = make([{ name: "Bowl" }]);
+    store.setOnce(store.data.items[0], true);
+    expect(store.data.items[0].once).toBe(true);
+    store.setOnce(store.data.items[0], false);
+    expect(store.data.items[0].once).toBeUndefined();
+    expect(persist).toHaveBeenCalledTimes(2);
   });
 });

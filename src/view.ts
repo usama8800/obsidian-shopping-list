@@ -50,9 +50,12 @@ export class ShoppingView extends ItemView {
       this.addText = add.value;
       this.renderAll();
     };
+    const onceLabel = controls.createEl("label", { cls: "sl-once-toggle", title: "Single-time buy: removed after you buy it" });
+    const onceBox = onceLabel.createEl("input", { type: "checkbox" });
+    onceLabel.createSpan({ text: "Once" });
     add.onkeydown = (e) => {
       if (e.key === "Enter" && add.value.trim()) {
-        this.store.add(add.value, true);
+        this.store.add(add.value, true, onceBox.checked);
         add.value = "";
         this.addText = "";
         this.renderAll();
@@ -92,6 +95,7 @@ export class ShoppingView extends ItemView {
       cb.checked = item.got;
       cb.onchange = () => this.store.setGot(item, cb.checked);
       row.createSpan({ cls: "sl-name", text: item.name });
+      if (item.once) row.createSpan({ cls: "sl-once", text: "once" });
       if (item.note) this.noteSpan(row, item.note, "Item note (e.g. brand)", (v) => this.store.setNote(item, v));
       this.noteSpan(row, item.runNote, "Add run note (e.g. quantity)", (v) => this.store.setRunNote(item, v));
       this.iconButton(row, "x", "Remove from To Buy", () => this.store.setToBuy(item, false));
@@ -113,9 +117,15 @@ export class ShoppingView extends ItemView {
       name.onclick = () => this.editName(name, item);
       this.noteSpan(row, item.note, "Add note (e.g. brand)", (v) => this.store.setNote(item, v));
 
-      const count = row.createSpan({ cls: "sl-count", text: `×${item.count}` });
-      count.title = "Times bought (click to edit)";
-      count.onclick = () => this.editCount(count, item);
+      if (item.once) {
+        const once = row.createSpan({ cls: "sl-count sl-once", text: "once" });
+        once.title = "Single-time buy (click to make it a regular item)";
+        once.onclick = () => this.store.setOnce(item, false);
+      } else {
+        const count = row.createSpan({ cls: "sl-count", text: `×${item.count}` });
+        count.title = "Times bought (click to edit)";
+        count.onclick = () => this.editCount(count, item);
+      }
 
       if (item.toBuy) {
         row.createSpan({ cls: "sl-added", text: "To buy" });

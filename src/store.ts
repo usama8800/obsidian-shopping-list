@@ -11,6 +11,8 @@ export interface Item {
   note?: string;
   /** Note for the current run only (e.g. quantity); cleared once bought or removed from To Buy. */
   runNote?: string;
+  /** Single-time buy: deleted once bought instead of being kept for next time. */
+  once?: boolean;
 }
 
 /** Lowercased words of a name, ignoring punctuation and order ("Pen - Black" ~ "black pen"). */
@@ -63,21 +65,29 @@ export class Store {
   }
 
   /** Adds an item (or puts an existing one on the To Buy list). */
-  add(name: string, toBuy: boolean): void {
+  add(name: string, toBuy: boolean, once = false): void {
     name = name.trim();
     if (!name) return;
     const existing = this.find(name);
     if (existing) {
       if (toBuy) existing.toBuy = true;
     } else {
-      this.data.items.push({
+      const item: Item = {
         id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
         name,
         count: 0,
         toBuy,
         got: false,
-      });
+      };
+      if (once) item.once = true;
+      this.data.items.push(item);
     }
+    this.changed();
+  }
+
+  setOnce(item: Item, once: boolean): void {
+    if (once) item.once = true;
+    else delete item.once;
     this.changed();
   }
 
@@ -131,8 +141,10 @@ export class Store {
   /** Items picked up count as bought; anything not picked up stays on the list. */
   finishRun(): number {
     let n = 0;
+    const bought = new Set<Item>();
     for (const item of this.data.items) {
       if (item.toBuy && item.got) {
+        if (item.once) bought.add(item);
         item.count += 1;
         item.toBuy = false;
         item.got = false;
@@ -140,6 +152,7 @@ export class Store {
         n++;
       }
     }
+    if (bought.size) this.data.items = this.data.items.filter((i) => !bought.has(i));
     this.changed();
     return n;
   }
