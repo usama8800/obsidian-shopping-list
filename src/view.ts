@@ -94,7 +94,9 @@ export class ShoppingView extends ItemView {
       const cb = row.createEl("input", { type: "checkbox" });
       cb.checked = item.got;
       cb.onchange = () => this.store.setGot(item, cb.checked);
-      row.createSpan({ cls: "sl-name", text: item.name });
+      const name = row.createSpan({ cls: "sl-name sl-editable", text: item.name });
+      name.title = "Click to rename";
+      name.onclick = () => this.editName(name, item);
       if (item.once) row.createSpan({ cls: "sl-once", text: "once" });
       if (item.note) this.noteSpan(row, item.note, "Item note (e.g. brand)", (v) => this.store.setNote(item, v));
       this.noteSpan(row, item.runNote, "Add run note (e.g. quantity)", (v) => this.store.setRunNote(item, v));
@@ -175,9 +177,9 @@ export class ShoppingView extends ItemView {
       if (save && input.value.trim() !== item.name) {
         if (!this.store.rename(item, input.value)) {
           new Notice("Name is empty or already used by another item.");
-          this.renderAll();
+          this.refresh();
         }
-      } else this.renderAll();
+      } else this.refresh();
     };
     input.onblur = () => commit(true);
     input.onkeydown = (e) => {
