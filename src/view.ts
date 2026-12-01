@@ -92,6 +92,8 @@ export class ShoppingView extends ItemView {
       cb.checked = item.got;
       cb.onchange = () => this.store.setGot(item, cb.checked);
       row.createSpan({ cls: "sl-name", text: item.name });
+      if (item.note) this.noteSpan(row, item.note, "Item note (e.g. brand)", (v) => this.store.setNote(item, v));
+      this.noteSpan(row, item.runNote, "Add run note (e.g. quantity)", (v) => this.store.setRunNote(item, v));
       this.iconButton(row, "x", "Remove from To Buy", () => this.store.setToBuy(item, false));
     }
   }
@@ -109,6 +111,7 @@ export class ShoppingView extends ItemView {
       const name = row.createSpan({ cls: "sl-name sl-editable", text: item.name });
       name.title = "Click to rename";
       name.onclick = () => this.editName(name, item);
+      this.noteSpan(row, item.note, "Add note (e.g. brand)", (v) => this.store.setNote(item, v));
 
       const count = row.createSpan({ cls: "sl-count", text: `×${item.count}` });
       count.title = "Times bought (click to edit)";
@@ -122,6 +125,31 @@ export class ShoppingView extends ItemView {
       }
       this.iconButton(row, "trash", "Delete item", () => this.store.remove(item));
     }
+  }
+
+  /** Click-to-edit note. Empty notes show a faint placeholder. */
+  private noteSpan(row: HTMLElement, value: string | undefined, placeholder: string, save: (v: string) => void) {
+    const span = row.createSpan({ cls: "sl-note" + (value ? "" : " sl-note-empty"), text: value || "+ note" });
+    span.title = placeholder;
+    span.onclick = () => {
+      const input = createEl("input", { type: "text", cls: "sl-note-input", attr: { placeholder } });
+      input.value = value ?? "";
+      span.replaceWith(input);
+      input.focus();
+      input.select();
+      let done = false;
+      const commit = (ok: boolean) => {
+        if (done) return;
+        done = true;
+        if (ok && input.value.trim() !== (value ?? "")) save(input.value);
+        else this.refresh();
+      };
+      input.onblur = () => commit(true);
+      input.onkeydown = (e) => {
+        if (e.key === "Enter") commit(true);
+        if (e.key === "Escape") commit(false);
+      };
+    };
   }
 
   private editName(el: HTMLElement, item: Item) {

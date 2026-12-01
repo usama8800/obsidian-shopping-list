@@ -16,3 +16,7 @@
 .sl-name-input { flex: 1; min-width: 0; }
 .sl-added { color: var(--text-accent); font-size: var(--font-ui-smaller); min-width: 4.5em; text-align: center; }
 .sl-icon { color: var(--text-muted); }
+.sl-note { color: var(--text-muted); font-size: var(--font-ui-smaller); cursor: text; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-note-empty { color: var(--text-faint); opacity: 0.6; }
+.sl-row:hover .sl-note-empty { opacity: 1; }
+.sl-note-input { width: 10em; }

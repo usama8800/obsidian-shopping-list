@@ -7,6 +7,10 @@ export interface Item {
   toBuy: boolean;
   /** Picked up (ticked off) during the current run. */
   got: boolean;
+  /** Permanent note shown in All Items (e.g. preferred brand). */
+  note?: string;
+  /** Note for the current run only (e.g. quantity); cleared once bought or removed from To Buy. */
+  runNote?: string;
 }
 
 /** Lowercased words of a name, ignoring punctuation and order ("Pen - Black" ~ "black pen"). */
@@ -80,6 +84,21 @@ export class Store {
   setToBuy(item: Item, toBuy: boolean): void {
     item.toBuy = toBuy;
     item.got = false;
+    if (!toBuy) delete item.runNote;
+    this.changed();
+  }
+
+  setNote(item: Item, note: string): void {
+    note = note.trim();
+    if (note) item.note = note;
+    else delete item.note;
+    this.changed();
+  }
+
+  setRunNote(item: Item, note: string): void {
+    note = note.trim();
+    if (note) item.runNote = note;
+    else delete item.runNote;
     this.changed();
   }
 
@@ -117,6 +136,7 @@ export class Store {
         item.count += 1;
         item.toBuy = false;
         item.got = false;
+        delete item.runNote;
         n++;
       }
     }

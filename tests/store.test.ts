@@ -274,3 +274,28 @@ describe("duplicate detection", () => {
     expect(store.rename(store.data.items[1], "black pen")).toBe(false);
   });
 });
+
+describe("notes", () => {
+  it("clears run notes for bought items but keeps permanent notes", () => {
+    const { store } = make([{ name: "Milk", toBuy: true, got: true }, { name: "Eggs", toBuy: true }]);
+    const [milk, eggs] = store.data.items;
+    store.setNote(milk, " Olpers ");
+    store.setRunNote(milk, "2");
+    store.setRunNote(eggs, "12");
+    store.finishRun();
+    expect(milk.note).toBe("Olpers");
+    expect(milk.runNote).toBeUndefined();
+    expect(eggs.runNote).toBe("12");
+  });
+
+  it("clears run note when removed from To Buy; empty note deletes", () => {
+    const { store } = make([{ name: "Milk", toBuy: true }]);
+    const milk = store.data.items[0];
+    store.setRunNote(milk, "2");
+    store.setToBuy(milk, false);
+    expect(milk.runNote).toBeUndefined();
+    store.setNote(milk, "x");
+    store.setNote(milk, "  ");
+    expect(milk.note).toBeUndefined();
+  });
+});
