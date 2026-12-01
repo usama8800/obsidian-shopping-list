@@ -6,6 +6,8 @@ export const VIEW_TYPE = "shopping-list-view";
 export class ShoppingView extends ItemView {
   private toBuyEl!: HTMLElement;
   private finishBtn!: HTMLButtonElement;
+  private onceHeadEl!: HTMLElement;
+  private onceEl!: HTMLElement;
   private allEl!: HTMLElement;
   private undoBtn!: HTMLButtonElement;
   private addText = "";
@@ -42,6 +44,10 @@ export class ShoppingView extends ItemView {
       new Notice(n ? `Recorded ${n} item${n === 1 ? "" : "s"}.` : "Tick the items you picked up first.");
     };
     this.toBuyEl = root.createDiv({ cls: "sl-list" });
+
+    // ---- One-time ----
+    this.onceHeadEl = root.createEl("h3", { text: "One-time" });
+    this.onceEl = root.createDiv({ cls: "sl-list" });
 
     // ---- All Items ----
     root.createEl("h3", { text: "All Items" });
@@ -80,14 +86,21 @@ export class ShoppingView extends ItemView {
   }
 
   private renderToBuy() {
-    const el = this.toBuyEl;
-    el.empty();
-    const items = this.store.toBuyList();
-    this.finishBtn.toggle(items.length > 0);
-    if (!items.length) {
-      el.createDiv({ cls: "sl-empty", text: "Nothing to buy. Add something from All Items below." });
-      return;
-    }
+    const all = this.store.toBuyList();
+    this.finishBtn.toggle(all.length > 0);
+    const regular = all.filter((i) => !i.once);
+    const once = all.filter((i) => i.once);
+    this.toBuyEl.empty();
+    if (!regular.length) {
+      this.toBuyEl.createDiv({ cls: "sl-empty", text: "Nothing to buy. Add something from All Items below." });
+    } else this.renderRows(this.toBuyEl, regular);
+    this.onceHeadEl.toggle(once.length > 0);
+    this.onceEl.toggle(once.length > 0);
+    this.onceEl.empty();
+    this.renderRows(this.onceEl, once);
+  }
+
+  private renderRows(el: HTMLElement, items: Item[]) {
     const rowItems = new Map<HTMLElement, Item>();
     for (const item of items) {
       const row = el.createDiv({ cls: "sl-row" + (item.got ? " sl-got" : "") });
@@ -101,9 +114,13 @@ export class ShoppingView extends ItemView {
       const name = row.createSpan({ cls: "sl-name sl-editable", text: item.name });
       name.title = "Click to rename";
       name.onclick = () => this.editName(name, item);
-      if (item.once) row.createSpan({ cls: "sl-once", text: "once" });
-      if (item.note) this.noteSpan(row, item.note, "Item note (e.g. brand)", (v) => this.store.setNote(item, v));
-      this.noteSpan(row, item.runNote, "Add run note (e.g. quantity)", (v) => this.store.setRunNote(item, v));
+      if (item.once) {
+        // One-time items have no "next run", so their note is the normal item note.
+        this.noteSpan(row, item.note, "Add note (e.g. brand)", (v) => this.store.setNote(item, v));
+      } else {
+        if (item.note) this.noteSpan(row, item.note, "Item note (e.g. brand)", (v) => this.store.setNote(item, v));
+        this.noteSpan(row, item.runNote, "Add run note (e.g. quantity)", (v) => this.store.setRunNote(item, v));
+      }
       this.iconButton(row, "x", "Remove from To Buy", () => (item.once ? this.store.remove(item) : this.store.setToBuy(item, false)));
     }
   }
