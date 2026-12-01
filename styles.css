@@ -63,11 +63,28 @@
   flex: 1;
   min-width: 0;
 }
-.sl-added {
-  color: var(--text-accent);
-  font-size: var(--font-ui-smaller);
-  min-width: 4.5em;
-  text-align: center;
+.sl-buy-slot {
+  width: 6.5em;
+  flex: none;
+  display: flex;
+  justify-content: center;
+}
+.sl-buy-slot button {
+  width: 100%;
+  cursor: pointer;
+}
+.sl-buy-slot button.sl-added {
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text-faint);
+}
+.sl-buy-slot button.sl-added:hover {
+  background-color: var(--interactive-hover);
+  color: var(--text-normal);
+}
+.sl-buy-slot button:not(.sl-added):hover {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
 }
 .sl-once {
   color: var(--text-accent);

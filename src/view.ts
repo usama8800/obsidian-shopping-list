@@ -144,10 +144,13 @@ export class ShoppingView extends ItemView {
       count.title = "Times bought (click to edit)";
       count.onclick = () => this.editCount(count, item);
 
+      const slot = row.createDiv({ cls: "sl-buy-slot" });
       if (item.toBuy) {
-        row.createSpan({ cls: "sl-added", text: "To buy" });
+        const btn = slot.createEl("button", { text: "✓ To Buy", cls: "sl-added" });
+        btn.title = "Remove from To Buy";
+        btn.onclick = () => this.store.setToBuy(item, false);
       } else {
-        const btn = row.createEl("button", { text: "+ To Buy" });
+        const btn = slot.createEl("button", { text: "+ To Buy" });
         btn.onclick = () => this.store.setToBuy(item, true);
       }
       this.iconButton(row, "trash", "Delete item", () => this.store.remove(item));
