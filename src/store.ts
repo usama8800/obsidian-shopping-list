@@ -27,6 +27,11 @@ export function matchesQuery(name: string, query: string): boolean {
   return q.every((t) => words.some((w) => w.includes(t)));
 }
 
+export interface UndoStep {
+  label: string;
+  run: () => boolean;
+}
+
 export interface StoreData {
   items: Item[];
 }
@@ -70,7 +75,7 @@ export class Store {
     if (!name) return;
     const existing = this.find(name);
     if (existing) {
-      if (toBuy) existing.toBuy = true;
+      if (toBuy && !existing.toBuy) this.markToBuy(existing);
     } else {
       const item: Item = {
         id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
@@ -81,8 +86,22 @@ export class Store {
       };
       if (once) item.once = true;
       this.data.items.push(item);
+      this.pushUndo(`Added "${name}"`, () => this.dropItem(item));
     }
     this.changed();
+  }
+
+  /** Puts an item on To Buy, recording an undo step. */
+  private markToBuy(item: Item): void {
+    item.toBuy = true;
+    item.got = false;
+    this.pushUndo(`Added "${item.name}" to To Buy`, () => {
+      if (!this.data.items.includes(item)) return false;
+      item.toBuy = false;
+      item.got = false;
+      delete item.runNote;
+      return true;
+    });
   }
 
   setOnce(item: Item, once: boolean): void {
@@ -92,9 +111,27 @@ export class Store {
   }
 
   setToBuy(item: Item, toBuy: boolean): void {
-    item.toBuy = toBuy;
-    item.got = false;
-    if (!toBuy) delete item.runNote;
+    // A single-time item has no reason to stay once it's off the list.
+    if (!toBuy && item.once) {
+      this.remove(item);
+      return;
+    }
+    if (toBuy && !item.toBuy) this.markToBuy(item);
+    else {
+      if (!toBuy && item.toBuy) {
+        const { got, runNote } = item;
+        this.pushUndo(`Removed "${item.name}" from To Buy`, () => {
+          if (!this.data.items.includes(item)) return false;
+          item.toBuy = true;
+          item.got = got;
+          if (runNote) item.runNote = runNote;
+          return true;
+        });
+      }
+      item.toBuy = toBuy;
+      item.got = false;
+      if (!toBuy) delete item.runNote;
+    }
     this.changed();
   }
 
@@ -133,9 +170,49 @@ export class Store {
     this.changed();
   }
 
-  remove(item: Item): void {
+  /** Undo steps for adds, add-to-To-Buy and deletes (most recent last). In memory only. */
+  private undoStack: UndoStep[] = [];
+
+  private pushUndo(label: string, run: () => boolean): UndoStep {
+    const step = { label, run };
+    this.undoStack.push(step);
+    return step;
+  }
+
+  private dropItem(item: Item): boolean {
+    if (!this.data.items.includes(item)) return false;
     this.data.items = this.data.items.filter((i) => i !== item);
+    return true;
+  }
+
+  remove(item: Item): void {
+    const index = this.data.items.indexOf(item);
+    if (index < 0) return;
+    this.dropItem(item);
+    this.pushUndo(`Deleted "${item.name}"`, () => {
+      if (this.find(item.name)) return false; // name taken since
+      this.data.items.splice(Math.min(index, this.data.items.length), 0, item);
+      return true;
+    });
     this.changed();
+  }
+
+  canUndo(): boolean {
+    return this.undoStack.length > 0;
+  }
+
+  /** Label of the step `undo()` would revert next. */
+  undoLabel(): string | undefined {
+    return this.undoStack[this.undoStack.length - 1]?.label;
+  }
+
+  /** Reverts the latest step. Returns its label and whether it could be applied. */
+  undo(): { label: string; ok: boolean } | undefined {
+    const s = this.undoStack.pop();
+    if (!s) return undefined;
+    const ok = s.run();
+    this.changed();
+    return { label: s.label, ok };
   }
 
   /** Items picked up count as bought; anything not picked up stays on the list. */

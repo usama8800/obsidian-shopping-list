@@ -7,7 +7,7 @@ export class ShoppingView extends ItemView {
   private toBuyEl!: HTMLElement;
   private finishBtn!: HTMLButtonElement;
   private allEl!: HTMLElement;
-  private filter = "";
+  private undoBtn!: HTMLButtonElement;
   private addText = "";
 
   constructor(leaf: WorkspaceLeaf, private store: Store) {
@@ -32,7 +32,10 @@ export class ShoppingView extends ItemView {
     // ---- To Buy ----
     const buyHeader = root.createDiv({ cls: "sl-header" });
     buyHeader.createEl("h3", { text: "To Buy" });
-    const finish = this.finishBtn = buyHeader.createEl("button", { text: "Finish run", cls: "mod-cta" });
+    const actions = buyHeader.createDiv({ cls: "sl-actions" });
+    const undo = this.undoBtn = actions.createEl("button", { text: "Undo" });
+    undo.onclick = () => this.undo();
+    const finish = this.finishBtn = actions.createEl("button", { text: "Finish run", cls: "mod-cta" });
     finish.title = "Count ticked items as bought and remove them from the list";
     finish.onclick = () => {
       const n = this.store.finishRun();
@@ -62,12 +65,6 @@ export class ShoppingView extends ItemView {
       }
     };
 
-    const search = controls.createEl("input", { type: "search", placeholder: "Filter…" });
-    search.oninput = () => {
-      this.filter = search.value;
-      this.renderAll();
-    };
-
     root.createDiv({ cls: "sl-hint", text: "New items are added to To Buy. Items are sorted by how often you buy them." });
     this.allEl = root.createDiv({ cls: "sl-list" });
 
@@ -76,6 +73,8 @@ export class ShoppingView extends ItemView {
   }
 
   private refresh() {
+    this.undoBtn.toggle(this.store.canUndo());
+    this.undoBtn.title = `Undo: ${this.store.undoLabel() ?? ""}`;
     this.renderToBuy();
     this.renderAll();
   }
@@ -100,16 +99,16 @@ export class ShoppingView extends ItemView {
       if (item.once) row.createSpan({ cls: "sl-once", text: "once" });
       if (item.note) this.noteSpan(row, item.note, "Item note (e.g. brand)", (v) => this.store.setNote(item, v));
       this.noteSpan(row, item.runNote, "Add run note (e.g. quantity)", (v) => this.store.setRunNote(item, v));
-      this.iconButton(row, "x", "Remove from To Buy", () => this.store.setToBuy(item, false));
+      this.iconButton(row, "x", "Remove from To Buy", () => (item.once ? this.store.remove(item) : this.store.setToBuy(item, false)));
     }
   }
 
   private renderAll() {
     const el = this.allEl;
     el.empty();
-    const items = this.store.sorted((i) => matchesQuery(i.name, this.filter) && matchesQuery(i.name, this.addText));
+    const items = this.store.sorted((i) => !i.once && matchesQuery(i.name, this.addText));
     if (!items.length) {
-      el.createDiv({ cls: "sl-empty", text: this.filter.trim() || this.addText.trim() ? "No matches." : "No items yet." });
+      el.createDiv({ cls: "sl-empty", text: this.addText.trim() ? "No matches." : "No items yet." });
       return;
     }
     for (const item of items) {
@@ -119,15 +118,9 @@ export class ShoppingView extends ItemView {
       name.onclick = () => this.editName(name, item);
       this.noteSpan(row, item.note, "Add note (e.g. brand)", (v) => this.store.setNote(item, v));
 
-      if (item.once) {
-        const once = row.createSpan({ cls: "sl-count sl-once", text: "once" });
-        once.title = "Single-time buy (click to make it a regular item)";
-        once.onclick = () => this.store.setOnce(item, false);
-      } else {
-        const count = row.createSpan({ cls: "sl-count", text: `×${item.count}` });
-        count.title = "Times bought (click to edit)";
-        count.onclick = () => this.editCount(count, item);
-      }
+      const count = row.createSpan({ cls: "sl-count", text: `×${item.count}` });
+      count.title = "Times bought (click to edit)";
+      count.onclick = () => this.editCount(count, item);
 
       if (item.toBuy) {
         row.createSpan({ cls: "sl-added", text: "To buy" });
@@ -137,6 +130,11 @@ export class ShoppingView extends ItemView {
       }
       this.iconButton(row, "trash", "Delete item", () => this.store.remove(item));
     }
+  }
+
+  private undo() {
+    const r = this.store.undo();
+    if (r) new Notice(r.ok ? `Undo successful: ${r.label}` : `Undo failed: ${r.label}`);
   }
 
   /** Click-to-edit note. Empty notes show a faint placeholder. */

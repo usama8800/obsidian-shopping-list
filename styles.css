@@ -1,10 +1,10 @@
 .shopping-list-view { max-width: 640px; margin: 0 auto; }
 .shopping-list-view h3 { margin: 1.2em 0 0.4em; }
 .sl-header { display: flex; align-items: center; justify-content: space-between; }
+.sl-actions { display: flex; gap: 8px; }
 .sl-header h3 { margin-top: 0.4em; }
 .sl-controls { display: flex; gap: 8px; }
-.sl-controls input[type="text"] { flex: 2; }
-.sl-controls input[type="search"] { flex: 1; }
+.sl-controls input[type="text"] { flex: 1; }
 .sl-hint { color: var(--text-faint); font-size: var(--font-ui-smaller); margin: 6px 0; }
 .sl-empty { color: var(--text-faint); padding: 8px 0; }
 .sl-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--background-modifier-border); }

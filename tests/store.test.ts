@@ -112,6 +112,42 @@ describe("setters", () => {
     store.remove(store.data.items[0]);
     expect(store.data.items.map((i) => i.name)).toEqual(["B"]);
   });
+
+  it("removing a once item from To Buy deletes it", () => {
+    const { store } = make([{ name: "A", toBuy: true, once: true }, { name: "B", toBuy: true }]);
+    store.setToBuy(store.data.items[0], false);
+    store.setToBuy(store.data.items[0], false);
+    expect(store.data.items.map((i) => i.name)).toEqual(["B"]);
+    expect(store.data.items[0].toBuy).toBe(false);
+  });
+
+  it("undoRemove restores the deleted item at its position", () => {
+    const { store } = make([{ name: "A" }, { name: "B" }, { name: "C" }]);
+    store.remove(store.data.items[1]);
+    expect(store.undo()?.ok).toBe(true);
+    expect(store.data.items.map((i) => i.name)).toEqual(["A", "B", "C"]);
+    expect(store.undo()).toBeUndefined();
+  });
+
+  it("undoes removing an item from To Buy, restoring its run note and tick", () => {
+    const { store } = make([{ name: "A", toBuy: true, got: true }]);
+    store.setRunNote(store.data.items[0], "2");
+    store.setToBuy(store.data.items[0], false);
+    expect(store.data.items[0].runNote).toBeUndefined();
+    store.undo();
+    expect(store.data.items[0]).toMatchObject({ toBuy: true, got: true, runNote: "2" });
+  });
+
+  it("undoes adding a new item and adding to To Buy", () => {
+    const { store } = make([{ name: "A" }]);
+    store.add("New", true);
+    store.setToBuy(store.data.items[0], true);
+    expect(store.undo()?.label).toBe('Added "A" to To Buy');
+    expect(store.data.items[0].toBuy).toBe(false);
+    store.undo();
+    expect(store.data.items.map((i) => i.name)).toEqual(["A"]);
+    expect(store.canUndo()).toBe(false);
+  });
 });
 
 describe("finishRun", () => {
