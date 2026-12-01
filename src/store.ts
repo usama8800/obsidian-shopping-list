@@ -13,6 +13,8 @@ export interface Item {
   runNote?: string;
   /** Single-time buy: deleted once bought instead of being kept for next time. */
   once?: boolean;
+  /** Position in the To Buy list (lower is higher up). */
+  order?: number;
 }
 
 /** Lowercased words of a name, ignoring punctuation and order ("Pen - Black" ~ "black pen"). */
@@ -69,6 +71,36 @@ export class Store {
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }
 
+  /** To Buy items in the user's order; once items always come after normal ones. */
+  toBuyList(): Item[] {
+    return this.data.items
+      .filter((i) => i.toBuy)
+      .sort(
+        (a, b) =>
+          Number(!!a.once) - Number(!!b.once) ||
+          (a.order ?? -1) - (b.order ?? -1) ||
+          b.count - a.count ||
+          a.name.localeCompare(b.name),
+      );
+  }
+
+  /** Normal items go to the bottom; once items go to the top of the once group (just below the normal items). */
+  private nextOrder(once?: boolean): number {
+    const buying = this.data.items.filter((i) => i.toBuy);
+    if (once) return Math.min(0, ...buying.filter((i) => i.once).map((i) => i.order ?? -1)) - 1;
+    return Math.max(0, ...buying.map((i) => i.order ?? 0)) + 1;
+  }
+
+  /** Moves a To Buy item to just before (or after) another To Buy item. */
+  moveInToBuy(item: Item, target: Item, after: boolean): void {
+    if (item === target) return;
+    const list = this.toBuyList().filter((i) => i !== item);
+    const at = list.indexOf(target) + (after ? 1 : 0);
+    list.splice(at, 0, item);
+    list.forEach((it, idx) => (it.order = idx + 1));
+    this.changed();
+  }
+
   /** Adds an item (or puts an existing one on the To Buy list). */
   add(name: string, toBuy: boolean, once = false): void {
     name = name.trim();
@@ -85,6 +117,7 @@ export class Store {
         got: false,
       };
       if (once) item.once = true;
+      if (toBuy) item.order = this.nextOrder(item.once);
       this.data.items.push(item);
       this.pushUndo(`Added "${name}"`, () => this.dropItem(item));
     }
@@ -93,6 +126,7 @@ export class Store {
 
   /** Puts an item on To Buy, recording an undo step. */
   private markToBuy(item: Item): void {
+    item.order = this.nextOrder(item.once);
     item.toBuy = true;
     item.got = false;
     this.pushUndo(`Added "${item.name}" to To Buy`, () => {

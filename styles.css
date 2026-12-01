@@ -1,24 +1,130 @@
-.shopping-list-view { max-width: 640px; margin: 0 auto; }
-.shopping-list-view h3 { margin: 1.2em 0 0.4em; }
-.sl-header { display: flex; align-items: center; justify-content: space-between; }
-.sl-actions { display: flex; gap: 8px; }
-.sl-header h3 { margin-top: 0.4em; }
-.sl-controls { display: flex; gap: 8px; }
-.sl-controls input[type="text"] { flex: 1; }
-.sl-hint { color: var(--text-faint); font-size: var(--font-ui-smaller); margin: 6px 0; }
-.sl-empty { color: var(--text-faint); padding: 8px 0; }
-.sl-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--background-modifier-border); }
-.sl-name { flex: 1; }
-.sl-got .sl-name { text-decoration: line-through; color: var(--text-faint); }
-.sl-count { color: var(--text-muted); cursor: pointer; min-width: 3em; text-align: right; }
-.sl-count-input { width: 4.5em; }
-.sl-editable { cursor: text; }
-.sl-name-input { flex: 1; min-width: 0; }
-.sl-added { color: var(--text-accent); font-size: var(--font-ui-smaller); min-width: 4.5em; text-align: center; }
-.sl-once { color: var(--text-accent); font-size: var(--font-ui-smaller); cursor: pointer; }
-.sl-once-toggle { display: flex; align-items: center; gap: 4px; font-size: var(--font-ui-smaller); white-space: nowrap; }
-.sl-icon { color: var(--text-muted); }
-.sl-note { color: var(--text-muted); font-size: var(--font-ui-smaller); cursor: text; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sl-note-empty { color: var(--text-faint); opacity: 0.6; }
-.sl-row:hover .sl-note-empty { opacity: 1; }
-.sl-note-input { width: 10em; }
+.shopping-list-view {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.shopping-list-view h3 {
+  margin: 1.2em 0 0.4em;
+}
+.sl-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sl-actions {
+  display: flex;
+  gap: 8px;
+}
+.sl-header h3 {
+  margin-top: 0.4em;
+}
+.sl-controls {
+  display: flex;
+  gap: 8px;
+}
+.sl-controls input[type="text"] {
+  flex: 1;
+}
+.sl-hint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  margin: 6px 0;
+}
+.sl-empty {
+  color: var(--text-faint);
+  padding: 8px 0;
+}
+.sl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.sl-name {
+  flex: 1;
+}
+.sl-got .sl-name {
+  text-decoration: line-through;
+  color: var(--text-faint);
+}
+.sl-count {
+  color: var(--text-muted);
+  cursor: pointer;
+  min-width: 3em;
+  text-align: right;
+}
+.sl-count-input {
+  width: 4.5em;
+}
+.sl-editable {
+  cursor: text;
+}
+.sl-name-input {
+  flex: 1;
+  min-width: 0;
+}
+.sl-added {
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+  min-width: 4.5em;
+  text-align: center;
+}
+.sl-once {
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+.sl-once-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+.sl-icon {
+  color: var(--text-muted);
+}
+.sl-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  cursor: text;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sl-note-empty {
+  color: var(--text-faint);
+  opacity: 0.6;
+}
+.sl-row:hover .sl-note-empty {
+  opacity: 1;
+}
+.sl-note-input {
+  width: 10em;
+}
+
+.shopping-list-view .sl-handle {
+  display: flex;
+  align-items: center;
+  cursor: grab;
+  color: var(--text-faint);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  padding: 4px;
+}
+.shopping-list-view .sl-dragging {
+  opacity: 0.4;
+}
+.shopping-list-view .sl-drop-before {
+  box-shadow: 0 -2px 0 var(--interactive-accent);
+}
+.shopping-list-view .sl-drop-after {
+  box-shadow: 0 2px 0 var(--interactive-accent);
+}
+
+/* Keep the last rows clear of the mobile toolbar / home indicator */
+.is-mobile .shopping-list-view {
+  padding-bottom: calc(120px + env(safe-area-inset-bottom));
+}

@@ -82,14 +82,19 @@ export class ShoppingView extends ItemView {
   private renderToBuy() {
     const el = this.toBuyEl;
     el.empty();
-    const items = this.store.sorted((i) => i.toBuy);
+    const items = this.store.toBuyList();
     this.finishBtn.toggle(items.length > 0);
     if (!items.length) {
       el.createDiv({ cls: "sl-empty", text: "Nothing to buy. Add something from All Items below." });
       return;
     }
+    const rowItems = new Map<HTMLElement, Item>();
     for (const item of items) {
       const row = el.createDiv({ cls: "sl-row" + (item.got ? " sl-got" : "") });
+      const handle = row.createSpan({ cls: "sl-handle", attr: { "aria-label": "Drag to reorder" } });
+      setIcon(handle, "grip-horizontal");
+      rowItems.set(row, item);
+      this.attachDrag(handle, row, el, rowItems);
       const cb = row.createEl("input", { type: "checkbox" });
       cb.checked = item.got;
       cb.onchange = () => this.store.setGot(item, cb.checked);
@@ -130,6 +135,50 @@ export class ShoppingView extends ItemView {
       }
       this.iconButton(row, "trash", "Delete item", () => this.store.remove(item));
     }
+  }
+
+  private isLowerHalf(clientY: number, row: HTMLElement): boolean {
+    const r = row.getBoundingClientRect();
+    return clientY > r.top + r.height / 2;
+  }
+
+  // Pointer-event drag (works for mouse and touch; HTML5 DnD doesn't on mobile).
+  private attachDrag(handle: HTMLElement, row: HTMLElement, list: HTMLElement, rowItems: Map<HTMLElement, Item>) {
+    let pointerId: number | null = null;
+    let target: HTMLElement | null = null;
+    let after = false;
+    const clear = () =>
+      list.findAll(".sl-drop-before, .sl-drop-after").forEach((r) => r.removeClasses(["sl-drop-before", "sl-drop-after"]));
+    const end = (commit: boolean) => {
+      if (pointerId === null) return;
+      const dragged = rowItems.get(row);
+      const to = target && rowItems.get(target);
+      handle.releasePointerCapture?.(pointerId);
+      pointerId = null;
+      row.removeClass("sl-dragging");
+      clear();
+      if (commit && dragged && to && to !== dragged) this.store.moveInToBuy(dragged, to, after);
+      target = null;
+    };
+    handle.onpointerdown = (e) => {
+      if (pointerId !== null || (e.pointerType === "mouse" && e.button !== 0)) return;
+      e.preventDefault();
+      pointerId = e.pointerId;
+      handle.setPointerCapture(e.pointerId);
+      row.addClass("sl-dragging");
+    };
+    handle.onpointermove = (e) => {
+      if (e.pointerId !== pointerId) return;
+      const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".sl-row");
+      clear();
+      target = hit && hit !== row && rowItems.has(hit) ? hit : null;
+      if (!target) return;
+      after = this.isLowerHalf(e.clientY, target);
+      target.toggleClass("sl-drop-after", after);
+      target.toggleClass("sl-drop-before", !after);
+    };
+    handle.onpointerup = (e) => e.pointerId === pointerId && end(true);
+    handle.onpointercancel = (e) => e.pointerId === pointerId && end(false);
   }
 
   private undo() {
