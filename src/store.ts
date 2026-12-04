@@ -1,3 +1,8 @@
+import { FIELDS, mergeData, nameKey, serializeData, tokens } from "./merge";
+import type { Field } from "./merge";
+
+export { tokens };
+
 export interface Item {
   id: string;
   name: string;
@@ -15,11 +20,14 @@ export interface Item {
   once?: boolean;
   /** Position in the To Buy list (lower is higher up). */
   order?: number;
+  /** When each field last changed (ms since epoch); used to merge edits from several devices. */
+  ts?: Partial<Record<Field, number>>;
 }
 
-/** Lowercased words of a name, ignoring punctuation and order ("Pen - Black" ~ "black pen"). */
-export function tokens(name: string): string[] {
-  return name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** Marks an item as deleted so the deletion propagates to other devices. */
+export interface Tombstone {
+  id: string;
+  at: number;
 }
 
 /** True if every word typed in `query` appears (as a prefix/substring) in some word of `name`. */
@@ -36,6 +44,7 @@ export interface UndoStep {
 
 export interface StoreData {
   items: Item[];
+  deleted: Tombstone[];
 }
 
 type Listener = () => void;
@@ -45,7 +54,64 @@ export class Store {
   private listeners = new Set<Listener>();
 
   constructor(saved: Partial<StoreData> | null, private persist: () => void) {
-    this.data = { items: saved?.items ?? [] };
+    this.data = { items: saved?.items ?? [], deleted: saved?.deleted ?? [] };
+    this.snapshot();
+  }
+
+  /** Field values as of the last change/merge, to detect what the next change touched. */
+  private snap = new Map<string, Partial<Record<Field, unknown>>>();
+
+  private snapshot() {
+    this.snap.clear();
+    for (const item of this.data.items) {
+      this.snap.set(item.id, Object.fromEntries(FIELDS.map((f) => [f, item[f]])));
+    }
+  }
+
+  /** Stamps changed fields with `now`, and records removed items as tombstones. */
+  private stamp(now: number) {
+    const live = new Set<string>();
+    for (const item of this.data.items) {
+      live.add(item.id);
+      const prev = this.snap.get(item.id);
+      item.ts ??= {};
+      if (!prev) {
+        // New, or restored by undo: beats any tombstone.
+        for (const f of FIELDS) item.ts[f] = now;
+        this.data.deleted = this.data.deleted.filter((t) => t.id !== item.id);
+      } else {
+        for (const f of FIELDS) if (prev[f] !== item[f]) item.ts[f] = now;
+      }
+    }
+    for (const id of this.snap.keys()) {
+      if (!live.has(id)) this.data.deleted.push({ id, at: now });
+    }
+  }
+
+  /**
+   * Merges another replica (the shared file) into memory. Edited objects are updated in place so
+   * the view and undo steps keep valid references. Returns true if anything changed.
+   */
+  mergeRemote(remote: StoreData, now = Date.now()): boolean {
+    this.stamp(now);
+    const before = serializeData(this.data);
+    const merged = mergeData(this.data, remote, now);
+    if (serializeData(merged) === before) {
+      this.snapshot();
+      return false;
+    }
+    const byId = new Map(this.data.items.map((i) => [i.id, i]));
+    this.data.items = merged.items.map((m) => {
+      const cur = byId.get(m.id) as unknown as Record<string, unknown> | undefined;
+      if (!cur) return m;
+      for (const k of Object.keys(cur)) delete cur[k];
+      return Object.assign(cur, m);
+    });
+    this.data.deleted = merged.deleted;
+    this.snapshot();
+    this.persist();
+    this.listeners.forEach((fn) => fn());
+    return true;
   }
 
   subscribe(fn: Listener): () => void {
@@ -54,14 +120,16 @@ export class Store {
   }
 
   private changed() {
+    this.stamp(Date.now());
+    this.snapshot();
     this.persist();
     this.listeners.forEach((fn) => fn());
   }
 
   private find(name: string): Item | undefined {
-    const key = tokens(name).sort().join(" ");
+    const key = nameKey(name);
     if (!key) return undefined;
-    return this.data.items.find((i) => tokens(i.name).sort().join(" ") === key);
+    return this.data.items.find((i) => nameKey(i.name) === key);
   }
 
   /** Items sorted most-bought first, then alphabetically. */

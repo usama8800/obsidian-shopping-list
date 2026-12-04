@@ -5,16 +5,20 @@
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
-    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-    "test": "vitest run"
+    "build": "tsc -noEmit -skipLibCheck && eslint . && node esbuild.config.mjs production",
+    "test": "vitest run",
+    "lint": "eslint ."
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.11",
     "builtin-modules": "^3.3.0",
     "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
     "obsidian": "latest",
     "tslib": "^2.6.0",
     "typescript": "^5.4.0",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"
   }
 }
