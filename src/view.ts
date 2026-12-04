@@ -1,9 +1,12 @@
-import { ItemView, Notice, WorkspaceLeaf, setIcon } from "obsidian";
+import { EventRef, FileView, Notice, TFile, Vault, WorkspaceLeaf, setIcon } from "obsidian";
+import { parseData } from "./merge";
 import { Item, Store, matchesQuery } from "./store";
+import { SyncManager } from "./sync";
 
 export const VIEW_TYPE = "shopping-list-view";
+export const FILE_EXT = "shopping";
 
-export class ShoppingView extends ItemView {
+export class ShoppingView extends FileView {
   private toBuyEl!: HTMLElement;
   private finishBtn!: HTMLButtonElement;
   private onceHeadEl!: HTMLElement;
@@ -12,24 +15,44 @@ export class ShoppingView extends ItemView {
   private undoBtn!: HTMLButtonElement;
   private addText = "";
 
-  constructor(leaf: WorkspaceLeaf, private store: Store) {
+  private store!: Store;
+  private sync: SyncManager | null = null;
+  private unsubscribe: (() => void) | null = null;
+
+  constructor(leaf: WorkspaceLeaf) {
     super(leaf);
+  }
+
+  canAcceptExtension(extension: string) {
+    return extension === FILE_EXT;
   }
 
   getViewType() {
     return VIEW_TYPE;
   }
   getDisplayText() {
-    return "Shopping list";
+    return this.file?.basename ?? "Shopping list";
   }
   getIcon() {
     return "shopping-cart";
   }
 
-  async onOpen() {
+  async onLoadFile(file: TFile) {
+    this.teardown();
     const root = this.contentEl;
     root.empty();
     root.addClass("shopping-list-view");
+
+    const text = await this.app.vault.read(file);
+    const data = text.trim() ? parseData(text) : { items: [], deleted: [] };
+    if (!data) {
+      // Never overwrite a file we can't read.
+      root.createDiv({ cls: "sl-empty", text: `${file.name} isn't a valid shopping list.` });
+      return;
+    }
+    const sync = (this.sync = new SyncManager(this.app, () => this.file?.path ?? file.path));
+    this.store = new Store(data, () => sync.schedule(200));
+    sync.attach(this.store);
 
     // ---- To Buy ----
     const buyHeader = root.createDiv({ cls: "sl-header" });
@@ -74,8 +97,35 @@ export class ShoppingView extends ItemView {
     root.createDiv({ cls: "sl-hint", text: "New items are added to To Buy. Items are sorted by how often you buy them." });
     this.allEl = root.createDiv({ cls: "sl-list" });
 
-    this.register(this.store.subscribe(() => this.refresh()));
+    this.unsubscribe = this.store.subscribe(() => this.refresh());
     this.refresh();
+
+    // Pick up changes synced from other devices. "raw" also fires for files the vault doesn't index.
+    const poke = (path: string) => {
+      if (sync.isRelevant(path)) sync.schedule(1000);
+    };
+    const vault = this.app.vault as Vault & { on(name: "raw", cb: (path: string) => void): EventRef };
+    this.registerEvent(vault.on("raw", poke));
+    this.registerEvent(this.app.vault.on("modify", (f) => poke(f.path)));
+    this.registerEvent(this.app.vault.on("create", (f) => poke(f.path)));
+    this.registerDomEvent(window, "focus", () => sync.schedule(200));
+    this.registerDomEvent(document, "visibilitychange", () => {
+      if (document.visibilityState === "visible") sync.schedule(200);
+    });
+    // Safety net for platforms (mobile) where file events can be missed.
+    this.registerInterval(window.setInterval(() => sync.schedule(0), 60_000));
+    void sync.syncNow();
+  }
+
+  async onUnloadFile() {
+    this.teardown();
+  }
+
+  private teardown() {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    void this.sync?.dispose();
+    this.sync = null;
   }
 
   private refresh() {

@@ -8,11 +8,26 @@ export class SyncManager {
   private timer: number | null = null;
   private warnedBroken = false;
 
+  private store!: Store;
+
   constructor(
     private app: App,
-    private store: Store,
     private getPath: () => string,
   ) {}
+
+  attach(store: Store) {
+    this.store = store;
+  }
+
+  /** Stops pending syncs; waits for a running one so a last edit isn't lost. */
+  dispose(): Promise<void> {
+    if (this.timer !== null) {
+      window.clearTimeout(this.timer);
+      this.timer = null;
+      return this.syncNow();
+    }
+    return this.queue;
+  }
 
   path(): string {
     return normalizePath(this.getPath());
@@ -28,7 +43,7 @@ export class SyncManager {
   private isConflictCopy(path: string, main: string): boolean {
     const [dir, name] = split(path);
     const [mainDir, mainName] = split(main);
-    const stem = mainName.replace(/\.json$/i, "");
+    const stem = mainName.replace(/\.[^.]*$/, "");
     if (dir !== mainDir || name === mainName || !name.startsWith(stem)) return false;
     // rclone: "x.json.conflict1"; Nextcloud: "x (conflicted copy …).json"; Foldersync: "x.json.<time>.foldersync.old"
     return /conflict/i.test(name) || /\.foldersync\.old$/i.test(name);
