@@ -152,11 +152,10 @@ export class Store {
       );
   }
 
-  /** Normal items go to the bottom; once items go to the top of the once group (just below the normal items). */
+  /** New items go to the top of their group (normal items above one-time items). */
   private nextOrder(once?: boolean): number {
     const buying = this.data.items.filter((i) => i.toBuy);
-    if (once) return Math.min(0, ...buying.filter((i) => i.once).map((i) => i.order ?? -1)) - 1;
-    return Math.max(0, ...buying.map((i) => i.order ?? 0)) + 1;
+    return Math.min(0, ...buying.filter((i) => !!i.once === !!once).map((i) => i.order ?? -1)) - 1;
   }
 
   /** Moves a To Buy item to just before (or after) another To Buy item. */

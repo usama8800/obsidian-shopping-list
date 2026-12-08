@@ -137,7 +137,7 @@ export class ShoppingView extends FileView {
 
   private renderToBuy() {
     const all = this.store.toBuyList();
-    this.finishBtn.toggle(all.length > 0);
+    this.finishBtn.toggle(all.some((i) => i.got));
     const regular = all.filter((i) => !i.once);
     const once = all.filter((i) => i.once);
     this.toBuyEl.empty();
