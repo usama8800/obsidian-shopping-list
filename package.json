@@ -8,7 +8,9 @@
     "build": "tsc -noEmit -skipLibCheck && eslint . && node esbuild.config.mjs production",
     "test": "vitest run",
     "lint": "eslint .",
-    "version": "node version-bump.mjs && git add manifest.json versions.json"
+    "version": "node version-bump.mjs && git add manifest.json versions.json",
+    "postversion": "git rev-parse -q --verify refs/tags/$npm_package_version >/dev/null || git tag -a $npm_package_version -m $npm_package_version",
+    "release": "git push --follow-tags"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
